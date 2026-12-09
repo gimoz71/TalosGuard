@@ -313,5 +313,5 @@ class TalosDatabase:
                 cnt = int(r["cnt"])
                 if lvl in counts:
                     counts[lvl] = cnt
-                counts["TOTAL"] += cnt
+                    counts["TOTAL"] += cnt
             return counts

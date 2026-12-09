@@ -7,25 +7,44 @@ import re
 from typing import Any
 
 from backend.ollama_client import OllamaClient
+from backend.rules_engine import WhitelistManager, enrich_event_context
 
 THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
 JSON_OBJECT_RE = re.compile(r"\{.*\}", flags=re.DOTALL)
 
-VALID_RISK_LEVELS = {"HIGH", "MEDIUM", "LOW", "INFO"}
+VALID_RISK_LEVELS = {"HIGH", "MEDIUM", "LOW", "INFO", "SAFE"}
 
 SYSTEM_PROMPT_IT = """Sei TalosGuard, un analista SOC senior specializzato in difesa endpoint Windows (anti-infostealer, anti-malware, LOLBins, C2 beaconing).
-Analizza l'evento di telemetria Sysmon o Windows Security Event 4663 fornito e rispondi ESCLUSIVAMENTE con un oggetto JSON valido (senza testo fuori dal JSON) con esattamente queste chiavi:
+Analizza l'evento di telemetria Sysmon o Windows Security Event 4663 fornito, considerando firma digitale Authenticode (`signature_status`, `signature_signer`), processo padre (`parent_image`, `parent_command_line`), integrita (`integrity_level`) e la whitelist utente.
+
+Rispondi ESCLUSIVAMENTE con un oggetto JSON valido (senza testo o markdown fuori dal JSON) con esattamente queste chiavi:
 {
-  "risk_level": "HIGH" | "MEDIUM" | "LOW" | "INFO",
+  "risk_level": "SAFE" | "INFO" | "LOW" | "MEDIUM" | "HIGH",
   "confidence": 0-100,
-  "category": "breve categoria in inglese o italiano (es. Infostealer, C2 Beaconing, Persistence, LOLBin Abuse, Benign)",
+  "category": "breve categoria (es. Benign, Legitimate AV, Dev Toolchain, Infostealer, C2 Beaconing, Persistence, LOLBin Abuse)",
   "summary_it": "sintesi chiara in italiano in massimo 220 caratteri per notifica Toast",
   "technical_reason": "spiegazione tecnica concisa in italiano degli indicatori osservati",
   "recommended_action": "azione pratica consigliata all'utente in italiano"
 }
-Regole:
-- Sii rigoroso ma pratico: distingui i falsi positivi legittimi dai comportamenti realmente sospetti.
-- Non includere tag <think> o markdown intorno al JSON.
+
+Regole di classificazione obbligatorie:
+1. Accesso dati browser (EventID 4663):
+   - Classifica SAFE (confidence >= 90) se il processo e un servizio antivirus/EDR firmato in `C:\\Program Files\\` (es. `MBAMService.exe`, `MsMpEng.exe`) oppure il browser stesso.
+   - Classifica HIGH se il processo NON e firmato (`Unsigned`), oppure e un interprete script (`powershell.exe`, `pwsh.exe`, `python.exe`, `wscript.exe`, `cscript.exe`, `mshta.exe`), oppure proviene da `Temp`, `AppData` o `Downloads`.
+2. Esecuzione da percorsi non standard (EventID 1):
+   - Classifica SAFE o LOW se l'eseguibile e firmato da un vendor noto (`MicrosoftEdgeUpdate.exe`, `mbupdatrV5.exe`, installer NSIS di update) oppure appartiene a toolchain di sviluppo (`Miniconda3`, `Anaconda`, `Python`, `Node`, `.NET` build) avviate da un IDE (`Code.exe`, `Antigravity`) con comandi informativi o di build (es. `conda.exe info --json`).
+   - Mantieni approccio prudente (MEDIUM o HIGH) su binari sconosciuti, non firmati (`Unsigned`) o con comandi offuscati.
+3. Persistenza Registro / Startup (EventID 11, 12, 13):
+   - Classifica SAFE le normali scritture di stato sessione effettuate da processi core di Windows (`LogonUI.exe`, `lsass.exe`, `winlogon.exe`, `wininit.exe`, `svchost.exe`) su chiavi di stato `Winlogon` (`AutoLogonChecked`, `DefaultUserName`, `DefaultDomainName`, `ShutdownFlags`, `VolatileUserMgrKey`) e i file creati nello staging di Windows Update (`C:\\$WinREAgent\\Scratch\\Mount\\...`).
+4. Non includere mai tag <think> o testo fuori dal JSON.
+
+Esempi Few-Shot:
+- Input: EventID 4663, image="C:\\Program Files\\Malwarebytes\\Anti-Malware\\MBAMService.exe", signature_status="Signed", signature_signer="Malwarebytes Inc.", object_name="...\\Google\\Chrome\\User Data\\Default\\Web Data"
+  Output: {"risk_level":"SAFE","confidence":96,"category":"Legitimate AV","summary_it":"Scansione legittima di Malwarebytes (firmato) sui file del browser.","technical_reason":"MBAMService.exe in Program Files con firma valida Malwarebytes Inc. sta effettuando una normale scansione antivirus.","recommended_action":"Nessuna azione richiesta."}
+- Input: EventID 4663, image="C:\\Users\\User\\AppData\\Local\\Temp\\stealer.exe", signature_status="Unsigned", object_name="...\\Google\\Chrome\\User Data\\Default\\Login Data"
+  Output: {"risk_level":"HIGH","confidence":95,"category":"Infostealer","summary_it":"Possibile infostealer non firmato in Temp accede alle password di Chrome.","technical_reason":"Eseguibile Unsigned in AppData\\Local\\Temp ha letto Login Data di Chrome.","recommended_action":"Terminare immediatamente il processo e verificare il file in Temp."}
+- Input: EventID 1, image="C:\\ProgramData\\Miniconda3\\Scripts\\conda.exe", parent_image="C:\\Users\\User\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe", command_line="conda.exe info --json", signature_status="Signed"
+  Output: {"risk_level":"SAFE","confidence":92,"category":"Dev Toolchain","summary_it":"Comando informativo Conda avviato dall'IDE di sviluppo.","technical_reason":"conda.exe avviato da Antigravity.exe con flag informativo --json.","recommended_action":"Nessuna azione richiesta."}
 """
 
 
@@ -58,34 +77,54 @@ class AIAnalyst:
     def __init__(self, ollama_client: OllamaClient | None = None) -> None:
         self.ollama = ollama_client or OllamaClient()
 
+    def _load_whitelist_context(self, max_entries: int = 30) -> list[str]:
+        try:
+            entries = WhitelistManager().get_entries()
+            return entries[:max_entries]
+        except Exception:
+            return []
+
     def _build_prompt(self, event: dict[str, Any], trigger_rule: str, details: str) -> str:
+        enriched = enrich_event_context(dict(event))
         compact_event = {
-            "channel": event.get("channel"),
-            "event_id": event.get("event_id"),
-            "utc_time": event.get("utc_time"),
+            "channel": enriched.get("channel"),
+            "event_id": enriched.get("event_id"),
+            "utc_time": enriched.get("utc_time"),
             "trigger_rule": trigger_rule,
             "rule_details": details,
-            "image": event.get("image"),
-            "process_id": event.get("process_id"),
-            "process_guid": event.get("process_guid"),
-            "command_line": event.get("command_line"),
-            "parent_image": event.get("parent_image"),
-            "user": event.get("user"),
-            "object_name": event.get("object_name"),
-            "target_filename": event.get("target_filename"),
-            "target_object": event.get("target_object"),
-            "destination_ip": event.get("destination_ip"),
-            "destination_port": event.get("destination_port"),
-            "destination_hostname": event.get("destination_hostname"),
-            "query_name": event.get("query_name"),
-            "beacon_count_window": event.get("beacon_count_window"),
-            "is_simulated": bool(event.get("is_simulated", False)),
+            "image": enriched.get("image"),
+            "signature_status": enriched.get("signature_status"),
+            "signature_signer": enriched.get("signature_signer"),
+            "integrity_level": enriched.get("integrity_level"),
+            "process_id": enriched.get("process_id"),
+            "process_guid": enriched.get("process_guid"),
+            "command_line": enriched.get("command_line"),
+            "parent_image": enriched.get("parent_image"),
+            "parent_command_line": enriched.get("parent_command_line"),
+            "user": enriched.get("user"),
+            "object_name": enriched.get("object_name"),
+            "target_filename": enriched.get("target_filename"),
+            "target_object": enriched.get("target_object"),
+            "destination_ip": enriched.get("destination_ip"),
+            "destination_port": enriched.get("destination_port"),
+            "destination_hostname": enriched.get("destination_hostname"),
+            "query_name": enriched.get("query_name"),
+            "beacon_count_window": enriched.get("beacon_count_window"),
+            "is_simulated": bool(enriched.get("is_simulated", False)),
         }
         # Strip empty values to keep prompt compact and fast
         filtered = {k: v for k, v in compact_event.items() if v not in (None, "", 0, False)}
-        if event.get("is_simulated"):
+        if enriched.get("is_simulated"):
             filtered["is_simulated"] = True
-        return "Evento telemetrico da analizzare:\n" + json.dumps(filtered, indent=2, ensure_ascii=False)
+
+        wl_entries = self._load_whitelist_context(max_entries=30)
+        wl_block = "\n".join(f"- {e}" for e in wl_entries) if wl_entries else "- (nessuna voce)"
+        return (
+            "CONTESTO AMBIENTE E WHITELIST UTENTE:\n"
+            f"{wl_block}\n\n"
+            "Evento telemetrico da analizzare:\n"
+            + json.dumps(filtered, indent=2, ensure_ascii=False)
+        )
 
     def _fallback_verdict(
         self,

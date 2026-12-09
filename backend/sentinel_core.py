@@ -17,7 +17,7 @@ from backend.config import load_config
 from backend.database import TalosDatabase
 from backend.ollama_client import OllamaClient
 from backend.resource_governor import ResourceGovernor
-from backend.rules_engine import RulesEngine, WhitelistManager, create_simulated_event
+from backend.rules_engine import RulesEngine, WhitelistManager, create_simulated_event, enrich_event_context
 
 try:
     import psutil
@@ -74,6 +74,20 @@ class SentinelEngine:
         with self._listeners_lock:
             if cb in self._listeners:
                 self._listeners.remove(cb)
+
+    @staticmethod
+    def should_notify_user(alert: dict[str, Any]) -> bool:
+        """Gate user-facing notifications/reports to HIGH or confident MEDIUM verdicts."""
+        risk = str(alert.get("risk_level") or "").upper()
+        try:
+            confidence = int(alert.get("confidence") or 0)
+        except (TypeError, ValueError):
+            confidence = 0
+        if risk == "HIGH":
+            return True
+        if risk == "MEDIUM" and confidence >= 75:
+            return True
+        return False
 
     def _emit_alert_hooks(self, alert: dict[str, Any]) -> None:
         """Invoke report_gen (Step 5) and notifier (Step 6) if available, plus listeners."""
@@ -134,6 +148,7 @@ class SentinelEngine:
             )
             return {"queued": True, "queue_id": queue_id, "trigger_rule": match.trigger_rule}
 
+        enrich_event_context(event)
         verdict = self.analyst.analyze(
             event=event,
             trigger_rule=match.trigger_rule,
@@ -146,7 +161,8 @@ class SentinelEngine:
             verdict=verdict,
             is_simulated=is_simulated,
         )
-        self._emit_alert_hooks(alert)
+        if self.should_notify_user(alert):
+            self._emit_alert_hooks(alert)
         return alert
 
     def drain_pending_queue(self, max_items: int = 3) -> int:
@@ -164,20 +180,23 @@ class SentinelEngine:
                     self.db.mark_pending_done(int(item["id"]))
                     continue
 
+                ev_payload = item["event"]
+                enrich_event_context(ev_payload)
                 verdict = self.analyst.analyze(
-                    event=item["event"],
+                    event=ev_payload,
                     trigger_rule=recheck.trigger_rule or item["trigger_rule"],
                     severity_hint=recheck.severity_hint or item["severity_hint"],
                     details=recheck.details or f"Evento analizzato dalla coda differita (regola {item['trigger_rule']})",
                 )
                 alert = self.db.insert_alert(
-                    event=item["event"],
+                    event=ev_payload,
                     trigger_rule=recheck.trigger_rule or item["trigger_rule"],
                     verdict=verdict,
                     is_simulated=bool(item.get("is_simulated")),
                 )
                 self.db.mark_pending_done(int(item["id"]))
-                self._emit_alert_hooks(alert)
+                if self.should_notify_user(alert):
+                    self._emit_alert_hooks(alert)
                 processed += 1
             except Exception as exc:
                 self.db.mark_pending_failed(int(item["id"]), str(exc))
