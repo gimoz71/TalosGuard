@@ -1,0 +1,29 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Local portable Python embeddable runtime
+runtime/*
+!runtime/.gitkeep
+
+# On-demand downloaded tools & generated configs (Sysmon, OllamaSetup, etc.)
+tools/*
+!tools/.gitkeep
+
+# Local persistent runtime data (DB, hardware profile, config, whitelist, reports, logs)
+data/*
+!data/.gitkeep
+
+# PyInstaller build artifacts
+build/
+dist/
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.log

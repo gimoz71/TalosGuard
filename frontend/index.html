@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalosGuard — Sentinella Comportamentale Anti-Infostealer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand-box">
+        <div class="brand-shield" id="brandShield">TG</div>
+        <div>
+          <div class="brand-title">TalosGuard</div>
+          <div class="brand-sub">Sentinella AI Locale</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Navigazione principale">
+        <button class="nav-btn active" data-tab="dashboard">
+          <span class="nav-dot"></span>
+          <span>Cruscotto Live</span>
+          <span class="nav-badge" id="navAlertBadge" hidden>0</span>
+        </button>
+        <button class="nav-btn" data-tab="wizard">
+          <span class="nav-dot"></span>
+          <span>Wizard &amp; Diagnostica</span>
+        </button>
+        <button class="nav-btn" data-tab="whitelist">
+          <span class="nav-dot"></span>
+          <span>Whitelist Dinamica</span>
+          <span class="nav-count" id="navWhitelistCount">0</span>
+        </button>
+        <button class="nav-btn" data-tab="dfir">
+          <span class="nav-dot"></span>
+          <span>DFIR &amp; Report HTML</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="ws-indicator">
+          <span class="ws-led" id="wsLed"></span>
+          <span id="wsStatusText">Connessione telemetria...</span>
+        </div>
+        <div class="zero-idle-note">Architettura Zero-Idle &bull; <code>keep_alive: "0"</code></div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <!-- Top Status Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="sentinel-pill state-active" id="sentinelStatePill">
+            <span class="pill-dot"></span>
+            <span id="sentinelStateLabel">Sentinella Attiva (Zero-Idle)</span>
+          </div>
+          <span class="pause-reason" id="pauseReasonText" hidden></span>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" id="btnTopOpenReport" title="Apri alerts_report.html in una nuova scheda">
+            Report Storico HTML
+          </button>
+          <button class="btn btn-accent btn-sm" id="btnTopSimInfostealer" title="Inietta un evento di test sicuro EventID 4663">
+            Simula Evento Test
+          </button>
+        </div>
+      </header>
+
+      <!-- Notification Toast Banner inside SPA -->
+      <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+      <!-- ============================================================
+           TAB 1: DASHBOARD LIVE
+           ============================================================ -->
+      <main class="tab-panel active" id="tab-dashboard">
+        <!-- Real-time Telemetry Sparkline Cards -->
+        <section class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-header">
+              <span class="metric-label">Carico CPU</span>
+              <strong class="metric-value" id="valCpu">0.0%</strong>
+            </div>
+            <div class="metric-sub" id="subCpu">Soglia pausa AI: 85%</div>
+            <canvas class="sparkline" id="chartCpu" width="260" height="54"></canvas>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-header">
+              <span class="metric-label">Memoria RAM</span>
+              <strong class="metric-value" id="valRam">0.0%</strong>
+            </div>
+            <div class="metric-sub" id="subRam">0.0 / 0.0 GB</div>
+            <canvas class="sparkline" id="chartRam" width="260" height="54"></canvas>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-header">
+              <span class="metric-label">GPU / VRAM Dedicata</span>
+              <strong class="metric-value" id="valVram">N/D</strong>
+            </div>
+            <div class="metric-sub" id="subVram">Rilevamento GPU...</div>
+            <canvas class="sparkline" id="chartVram" width="260" height="54"></canvas>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-header">
+              <span class="metric-label">Flusso Eventi &amp; Coda</span>
+              <strong class="metric-value" id="valEpm">0 /min</strong>
+            </div>
+            <div class="metric-sub" id="subQueue">Coda differita: 0 in attesa</div>
+            <canvas class="sparkline" id="chartEpm" width="260" height="54"></canvas>
+          </div>
+        </section>
+
+        <!-- Engine Status Strip (Ollama + Channels) -->
+        <section class="status-strip">
+          <div class="strip-item">
+            <span class="strip-k">Motore AI Ollama:</span>
+            <span class="badge badge-neutral" id="ollamaReachBadge">Verifica...</span>
+            <code id="ollamaModelBadge">-</code>
+            <span class="strip-muted" id="ollamaVramState">VRAM a riposo (0 MB)</span>
+          </div>
+          <div class="strip-item">
+            <span class="strip-k">Canali Event Log:</span>
+            <span class="badge badge-neutral" id="chanSysmonBadge">Sysmon: -</span>
+            <span class="badge badge-neutral" id="chanSecBadge">Security 4663: -</span>
+          </div>
+        </section>
+
+        <!-- Two-Column Control Row: Resource Governor & Safe Simulator -->
+        <section class="control-grid">
+          <!-- Resource Governor -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Governatore Dinamico Risorse ("Zero-Idle")</h2>
+                <p>Sospende l'inferenza AI durante gaming, rendering 3D o compilazioni pesanti accodando gli eventi in SQLite.</p>
+              </div>
+              <span class="badge badge-cyan" id="govProfileBadge">Auto-Adattivo</span>
+            </div>
+
+            <div class="profile-selector" id="govProfileButtons">
+              <button class="prof-btn active" data-profile="Auto-Adattivo">Auto-Adattivo</button>
+              <button class="prof-btn" data-profile="Eco / Gaming">Eco / Gaming</button>
+              <button class="prof-btn" data-profile="Bilanciato">Bilanciato</button>
+              <button class="prof-btn" data-profile="Deep Audit">Deep Audit</button>
+            </div>
+
+            <div class="sliders-grid">
+              <label class="slider-field">
+                <div class="slider-top"><span>Tetto Pausa VRAM</span><strong id="lblQuotaVram">80%</strong></div>
+                <input type="range" id="rngQuotaVram" min="40" max="98" step="1" value="80" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-top"><span>Tetto Pausa CPU</span><strong id="lblQuotaCpu">85%</strong></div>
+                <input type="range" id="rngQuotaCpu" min="40" max="99" step="1" value="85" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-top"><span>Tetto Pausa RAM</span><strong id="lblQuotaRam">88%</strong></div>
+                <input type="range" id="rngQuotaRam" min="50" max="98" step="1" value="88" />
+              </label>
+              <label class="slider-field">
+                <div class="slider-top"><span>Max Thread CPU Inferenza</span><strong id="lblQuotaThreads">4</strong></div>
+                <input type="range" id="rngQuotaThreads" min="1" max="16" step="1" value="4" />
+              </label>
+            </div>
+
+            <div class="panel-actions">
+              <button class="btn btn-primary btn-sm" id="btnSaveQuotas">Applica Quote Personalizzate</button>
+              <span class="hint-inline" id="heavyProcHint">Nessun processo pesante rilevato</span>
+            </div>
+          </div>
+
+          <!-- Simulator & Alert Summary -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Simulatore Sicuro &amp; Contatori Rischio</h2>
+                <p>Verifica l'intera catena (Rules Engine &rarr; Analista AI / Fallback &rarr; SQLite &rarr; Report HTML &rarr; Toast) senza eseguire codice malevolo.</p>
+              </div>
+            </div>
+
+            <div class="risk-counters">
+              <div class="rc-box rc-high"><span class="rc-num" id="cntHigh">0</span><span class="rc-lbl">HIGH</span></div>
+              <div class="rc-box rc-med"><span class="rc-num" id="cntMedium">0</span><span class="rc-lbl">MEDIUM</span></div>
+              <div class="rc-box rc-low"><span class="rc-num" id="cntLow">0</span><span class="rc-lbl">LOW</span></div>
+              <div class="rc-box rc-info"><span class="rc-num" id="cntInfo">0</span><span class="rc-lbl">INFO</span></div>
+            </div>
+
+            <div class="sim-buttons">
+              <button class="btn btn-accent" id="btnSimInfostealer">
+                Simula Furto Credenziali Browser (4663)
+              </button>
+              <button class="btn btn-warn" id="btnSimBeaconing">
+                Simula C2 Beaconing (rundll32.exe)
+              </button>
+            </div>
+
+            <div class="panel-actions">
+              <button class="btn btn-ghost btn-sm" id="btnOpenReportDash">Apri Report HTML Statico</button>
+              <button class="btn btn-danger btn-sm" id="btnClearAlertsDash">Azzera Tutti gli Alert</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Desktop Tray Preferences -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>Preferenze Finestra &amp; Area di Notifica (System Tray)</h2>
+              <p>Scegli il comportamento dei pulsanti Riduci a icona (<code>_</code>) e Chiudi (<code>X</code>) della finestra desktop.</p>
+            </div>
+            <span class="badge badge-cyan">Salvataggio Istantaneo</span>
+          </div>
+
+          <div class="prefs-grid">
+            <label class="pref-toggle">
+              <input type="checkbox" id="chkMinimizeToTray" checked />
+              <div>
+                <strong>Quando ridotto a icona (<code>_</code>), nascondi nella tray invece che nella barra</strong>
+                <div class="hint-inline">La finestra scompare dalla barra delle applicazioni e resta accessibile dall'icona scudo in area di notifica.</div>
+              </div>
+            </label>
+
+            <label class="pref-toggle">
+              <input type="checkbox" id="chkCloseToTray" checked />
+              <div>
+                <strong>Alla chiusura (<code>X</code>), riduci nell'area di notifica invece di uscire</strong>
+                <div class="hint-inline">Se deselezionato, cliccare <code>X</code> chiude completamente TalosGuard (incluso il monitoraggio in background).</div>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <!-- Live Alert Feed -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>Feed Alert Comportamentali in Tempo Reale</h2>
+              <p>Eventi intercettati dai canali Sysmon e Security 4663 e valutati dal motore AI locale.</p>
+            </div>
+            <div class="feed-filters" id="alertFilterBar">
+              <button class="chip active" data-risk="">Tutti</button>
+              <button class="chip" data-risk="HIGH">HIGH</button>
+              <button class="chip" data-risk="MEDIUM">MEDIUM</button>
+              <button class="chip" data-risk="LOW">LOW</button>
+              <button class="chip" data-risk="INFO">INFO</button>
+            </div>
+          </div>
+
+          <div class="alerts-feed" id="alertsFeedContainer">
+            <div class="empty-box">Nessun alert rilevato. Usa "Simula Evento Test" per collaudare la pipeline.</div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ============================================================
+           TAB 2: WIZARD GUIDATO & DIAGNOSTICA
+           ============================================================ -->
+      <section class="tab-panel" id="tab-wizard">
+        <div class="wizard-header-card">
+          <div>
+            <h1>Wizard Guidato di Setup, Verifica &amp; Diagnostica</h1>
+            <p>Configura o verifica in 4 passaggi l'ambiente hardware, il motore AI Ollama, il sensore Sysmon e la protezione SACL dei browser.</p>
+          </div>
+          <div class="wizard-step-pills" id="wizardStepPills">
+            <button class="step-pill active" data-wstep="1">1. Hardware &amp; Tier</button>
+            <button class="step-pill" data-wstep="2">2. Ollama AI</button>
+            <button class="step-pill" data-wstep="3">3. Sensore Sysmon</button>
+            <button class="step-pill" data-wstep="4">4. Hardening Browser</button>
+          </div>
+        </div>
+
+        <!-- Wizard Step 1: Hardware & Gatekeeper -->
+        <div class="wizard-pane active" id="wstep-1">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Step 1 — Ispezione Sistema, Requisiti Minimi &amp; Tier AI</h2>
+                <p>Rilevamento dinamico di OS, CPU/AVX2, RAM, volumi disco e GPU dedicata/integrata.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshHardware">Riesegui Scansione</button>
+            </div>
+
+            <div class="hw-summary-grid" id="hwSummaryGrid">
+              <div class="empty-box">Caricamento profilo hardware...</div>
+            </div>
+
+            <h3 class="sub-heading">Controllo Gatekeeper Requisiti Minimi</h3>
+            <div class="checks-list" id="hwChecksList"></div>
+            <div id="hwWarningsBox"></div>
+
+            <div class="wizard-nav-bar">
+              <span></span>
+              <button class="btn btn-primary" data-goto-wstep="2">Avanti: Motore AI Ollama &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 2: Ollama -->
+        <div class="wizard-pane" id="wstep-2">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Step 2 — Motore AI Locale (Ollama) &amp; Auto-Fallback GPU/Vulkan/CPU</h2>
+                <p>Verifica <code>127.0.0.1:11434</code>, scarica il modello consigliato per il tuo Tier ed esegue il micro-test con rilascio immediato VRAM (<code>keep_alive: "0"</code>).</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshOllama">Verifica Stato</button>
+            </div>
+
+            <div class="status-grid-2" id="ollamaWizardInfo"></div>
+
+            <div class="ollama-controls-box">
+              <div class="field-row">
+                <label for="selOllamaModel">Modello AI da utilizzare / scaricare:</label>
+                <input type="text" id="selOllamaModel" class="input-text" list="ollamaModelsDatalist" placeholder="es. qwen3:8b o qwen3:4b" />
+                <datalist id="ollamaModelsDatalist"></datalist>
+              </div>
+
+              <div class="button-row">
+                <button class="btn btn-warn" id="btnInstallOllama" hidden>Installa Ollama 1-Click (OllamaSetup.exe)</button>
+                <button class="btn btn-accent" id="btnPullModel">Scarica / Aggiorna Modello</button>
+                <button class="btn btn-primary" id="btnRunSelfTest">Esegui Self-Test (CUDA &rarr; Vulkan &rarr; CPU)</button>
+              </div>
+
+              <!-- Pull Progress Bar -->
+              <div class="progress-wrap" id="pullProgressWrap" hidden>
+                <div class="progress-meta">
+                  <span id="pullStatusText">Inizializzazione download...</span>
+                  <strong id="pullPercentText">0%</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="pullProgressFill" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- Self-Test Output -->
+              <div class="diagnostic-box" id="selfTestOutput" hidden></div>
+            </div>
+
+            <div class="wizard-nav-bar">
+              <button class="btn btn-ghost" data-goto-wstep="1">&larr; Indietro</button>
+              <button class="btn btn-primary" data-goto-wstep="3">Avanti: Sensore Sysmon &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 3: Sysmon -->
+        <div class="wizard-pane" id="wstep-3">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Step 3 — Sensore Kernel Microsoft Sysmon</h2>
+                <p>Gestione intelligente: installazione <code>-i</code> se assente, oppure aggiornamento regole <code>-c</code> / mantenimento configurazione se gia presente.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshSysmon">Ricontrolla Servizio</button>
+            </div>
+
+            <div id="sysmonStatusBox" class="status-grid-2"></div>
+            <div id="sysmonActionsBox" class="action-choice-grid"></div>
+
+            <div class="wizard-nav-bar">
+              <button class="btn btn-ghost" data-goto-wstep="2">&larr; Indietro</button>
+              <button class="btn btn-primary" data-goto-wstep="4">Avanti: Hardening Browser &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Step 4: Browser Hardening -->
+        <div class="wizard-pane" id="wstep-4">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Step 4 — Hardening Browser Anti-Infostealer (Opzionale 1-Click)</h2>
+                <p>Applica regole SACL di auditing lettura sulle cartelle <code>User Data</code> / <code>Profiles</code> per generare Security Event ID <code>4663</code> quando un processo esterno legge Cookie, <code>Login Data</code>, <code>Local State</code> o <code>key4.db</code>.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshBrowsers">Rileva Browser</button>
+            </div>
+
+            <div id="browsersListBox" class="browsers-list"></div>
+
+            <div class="button-row" style="margin-top: 14px;">
+              <button class="btn btn-accent" id="btnApplyBrowserHarden">Applica Hardening SACL ai Browser Selezionati (UAC)</button>
+            </div>
+
+            <div class="wizard-nav-bar">
+              <button class="btn btn-ghost" data-goto-wstep="3">&larr; Indietro</button>
+              <button class="btn btn-success" id="btnCompleteWizard">Completa Setup &amp; Apri Cruscotto &check;</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 3: WHITELIST DINAMICA GRANULARE
+           ============================================================ -->
+      <section class="tab-panel" id="tab-whitelist">
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>Whitelist Dinamica Granulare (<code>data/whitelist.txt</code>)</h2>
+              <p>Ricaricata automaticamente a caldo senza riavviare la sentinella. Supporta nomi eseguibili (es. <code>gh.exe</code>), percorsi completi o frammenti di sottocartella (es. <code>\globalstorage\github.copilot-chat\</code>).</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnReloadWhitelist">Ricarica Lista</button>
+          </div>
+
+          <form class="wl-add-form" id="formAddWhitelist">
+            <input type="text" id="inpWhitelistEntry" class="input-text" placeholder="Inserisci percorso eseguibile, sottocartella o nome processo..." required />
+            <button type="submit" class="btn btn-primary">Aggiungi in Whitelist</button>
+          </form>
+
+          <div class="wl-toolbar">
+            <input type="search" id="inpFilterWhitelist" class="input-text" placeholder="Filtra voci in whitelist..." />
+            <span class="hint-inline" id="wlTotalLabel">0 regole attive</span>
+          </div>
+
+          <div class="wl-list" id="whitelistContainer"></div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 4: DFIR ON-DEMAND & REPORT STORICO
+           ============================================================ -->
+      <section class="tab-panel" id="tab-dfir">
+        <div class="control-grid">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Integrazione DFIR On-Demand (Velociraptor)</h2>
+                <p>Avvio manuale a zero impatto in background (0% RAM/CPU quando chiuso). Il binario viene inserito automaticamente in whitelist per evitare auto-alert durante la raccolta forense.</p>
+              </div>
+              <span class="badge badge-neutral" id="dfirAvailBadge">Verifica...</span>
+            </div>
+
+            <div class="field-stack">
+              <label>Cartella Strumenti DFIR Portatile:</label>
+              <code id="dfirDirCode">tools/dfir</code>
+
+              <label for="inpDfirPath">Percorso eseguibile Velociraptor (<code>velociraptor*.exe</code>):</label>
+              <input type="text" id="inpDfirPath" class="input-text" placeholder="es. J:\Progetti\TalosGuard\tools\dfir\velociraptor.exe" />
+
+              <label for="inpDfirArgs">Argomenti di avvio (separati da spazio):</label>
+              <input type="text" id="inpDfirArgs" class="input-text" value="gui" placeholder="gui" />
+            </div>
+
+            <div class="button-row" style="margin-top: 16px;">
+              <button class="btn btn-ghost" id="btnSaveDfir">Salva Percorso DFIR</button>
+              <button class="btn btn-accent" id="btnLaunchDfir">Avvia Velociraptor GUI On-Demand</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Report Storico Interattivo &amp; Audit Markdown</h2>
+                <p>Ogni alert aggiorna <code>data/alerts_log.md</code> e rigenera <code>data/alerts_report.html</code> mantenendo attivi i pulsanti <code>sysmonai://</code> anche a finestra chiusa.</p>
+              </div>
+            </div>
+
+            <div class="report-actions-box">
+              <p class="hint-block">
+                Il report HTML statico include filtri rapidi per livello di rischio (<code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code>, <code>INFO</code>), ricerca testuale istantanea e collegamenti persistenti per inserire un processo in whitelist, aprire la cartella dell'eseguibile o azzerare lo storico.
+              </p>
+              <div class="button-row">
+                <button class="btn btn-primary" id="btnOpenReportDfir">Apri alerts_report.html</button>
+                <button class="btn btn-danger" id="btnClearAlertsDfir">Azzera Log &amp; Report</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/wizard.js"></script>
+</body>
+</html>
