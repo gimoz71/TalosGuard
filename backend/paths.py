@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import re
 import sys
 from pathlib import Path
+
+try:
+    import winreg
+except ImportError:
+    winreg = None  # type: ignore
 
 # Frozen PyInstaller detection (--onefile / --onedir)
 IS_FROZEN: bool = bool(getattr(sys, "frozen", False))
@@ -18,12 +26,36 @@ ROOT_DIR: Path = (
 # Read-only bundled assets directory (_MEIPASS in --onefile, or ROOT_DIR in dev)
 BUNDLE_DIR: Path = Path(getattr(sys, "_MEIPASS", ROOT_DIR))
 
+def get_machine_id() -> str:
+    """Return a stable, filesystem-safe per-machine identifier (COMPUTERNAME + MachineGuid hash)."""
+    comp = re.sub(r"[^A-Za-z0-9._-]+", "_", os.environ.get("COMPUTERNAME") or "PC").strip("_") or "PC"
+    guid = ""
+    if winreg is not None and os.name == "nt":
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\Microsoft\Cryptography",
+            ) as key:
+                val, _ = winreg.QueryValueEx(key, "MachineGuid")
+                guid = str(val).strip()
+        except OSError:
+            pass
+    if not guid:
+        guid = f"{comp}-{os.environ.get('PROCESSOR_IDENTIFIER', '')}"
+    short_hash = hashlib.sha256(guid.encode("utf-8", errors="ignore")).hexdigest()[:8]
+    return f"{comp[:24]}-{short_hash}"
+
+
+MACHINE_ID: str = get_machine_id()
+
 # Core project directories
 BACKEND_DIR: Path = BUNDLE_DIR / "backend"
 FRONTEND_DIR: Path = BUNDLE_DIR / "frontend"
 DESKTOP_DIR: Path = BUNDLE_DIR / "desktop"
 INSTALLER_DIR: Path = ROOT_DIR / "installer"
-DATA_DIR: Path = ROOT_DIR / "data"
+DATA_ROOT_DIR: Path = ROOT_DIR / "data"
+MACHINES_DIR: Path = DATA_ROOT_DIR / "machines"
+DATA_DIR: Path = MACHINES_DIR / MACHINE_ID
 TOOLS_DIR: Path = ROOT_DIR / "tools"
 SYSMON_DIR: Path = TOOLS_DIR / "sysmon"
 RUNTIME_DIR: Path = ROOT_DIR / "runtime"

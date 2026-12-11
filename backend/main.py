@@ -17,7 +17,13 @@ from backend.config import load_config, update_config
 from backend.dfir_launcher import configure_dfir, get_dfir_status, launch_velociraptor_gui
 from backend.hardware_profiler import collect_hardware_profile
 from backend.ollama_client import OllamaClient
-from backend.paths import ALERTS_REPORT_PATH, FRONTEND_DIR, HARDWARE_PROFILE_PATH
+from backend.paths import (
+    ALERTS_REPORT_PATH,
+    FRONTEND_DIR,
+    HARDWARE_PROFILE_PATH,
+    MACHINE_ID,
+    MACHINES_DIR,
+)
 from backend.resource_governor import GOVERNOR_PROFILES, ResourceGovernor
 from backend.sentinel_core import SentinelEngine, terminate_process_safe
 from backend.sysmon_manager import (
@@ -311,6 +317,47 @@ def api_report_html():
     if ALERTS_REPORT_PATH.is_file():
         return FileResponse(str(ALERTS_REPORT_PATH), media_type="text/html")
     return JSONResponse({"error": "Report HTML non ancora generato."}, status_code=404)
+
+
+@app.get("/api/machines")
+def api_list_machines() -> dict[str, Any]:
+    machines: list[dict[str, Any]] = []
+    if MACHINES_DIR.is_dir():
+        for entry in sorted(MACHINES_DIR.iterdir(), key=lambda p: p.name.lower()):
+            if not entry.is_dir():
+                continue
+            db_file = entry / "talosguard.db"
+            rep_file = entry / "alerts_report.html"
+            machines.append({
+                "machine_id": entry.name,
+                "is_current": entry.name == MACHINE_ID,
+                "has_db": db_file.is_file(),
+                "has_report": rep_file.is_file(),
+            })
+    return {"current_machine_id": MACHINE_ID, "machines": machines}
+
+
+@app.get("/api/machines/{machine_id}/alerts")
+def api_machine_alerts(machine_id: str, limit: int = 50) -> dict[str, Any]:
+    safe_dir = (MACHINES_DIR / machine_id).resolve()
+    if safe_dir.parent != MACHINES_DIR.resolve() or not safe_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Macchina non trovata.")
+    db_file = safe_dir / "talosguard.db"
+    if not db_file.is_file():
+        return {"machine_id": machine_id, "alerts": []}
+    from backend.database import TalosDatabase
+    return {"machine_id": machine_id, "alerts": TalosDatabase(db_path=db_file).list_alerts(limit=limit)}
+
+
+@app.get("/api/machines/{machine_id}/report/html")
+def api_machine_report_html(machine_id: str):
+    safe_dir = (MACHINES_DIR / machine_id).resolve()
+    if safe_dir.parent != MACHINES_DIR.resolve() or not safe_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Macchina non trovata.")
+    rep_file = safe_dir / "alerts_report.html"
+    if rep_file.is_file():
+        return FileResponse(str(rep_file), media_type="text/html")
+    return JSONResponse({"error": "Report HTML non presente per questa macchina."}, status_code=404)
 
 
 # ------------------------------------------------------------------

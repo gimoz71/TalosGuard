@@ -75,6 +75,7 @@ window.TalosApp = (function () {
       window.TalosDashboard.loadWhitelist();
     } else if (tabName === "dfir" && window.TalosDashboard) {
       window.TalosDashboard.loadDfirStatus();
+      window.TalosDashboard.loadMachinesHistory();
     }
   }
 

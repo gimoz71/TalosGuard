@@ -471,6 +471,26 @@
             </div>
           </div>
         </div>
+
+        <!-- Multi-Machine Session History -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>Cronologia Sessioni per Macchina (<code>data/machines/</code>)</h2>
+              <p>Seleziona uno qualsiasi dei PC su cui hai avviato TalosGuard per consultarne lo storico alert e il report HTML.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnRefreshMachines">Aggiorna Lista PC</button>
+          </div>
+
+          <div class="button-row" style="align-items: center;">
+            <select id="selMachineHistory" class="input-text" style="max-width: 360px;"></select>
+            <button class="btn btn-accent btn-sm" id="btnOpenMachineReport">Apri Report HTML Macchina</button>
+          </div>
+
+          <div class="alerts-feed" id="machineHistoryAlerts">
+            <div class="empty-box">Seleziona una macchina per visualizzare la cronologia degli alert.</div>
+          </div>
+        </div>
       </section>
     </div>
   </div>

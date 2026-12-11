@@ -628,6 +628,72 @@ window.TalosDashboard = (function () {
 
     // Desktop Tray Preferences
     initDesktopPreferences();
+
+    // Multi-machine history
+    const btnRefM = document.getElementById("btnRefreshMachines");
+    if (btnRefM) btnRefM.addEventListener("click", loadMachinesHistory);
+    const selM = document.getElementById("selMachineHistory");
+    if (selM) selM.addEventListener("change", () => loadMachineAlerts(selM.value));
+    const btnRepM = document.getElementById("btnOpenMachineReport");
+    if (btnRepM) {
+      btnRepM.addEventListener("click", () => {
+        const m = selM ? selM.value : "";
+        if (m) window.open(`/api/machines/${encodeURIComponent(m)}/report/html`, "_blank", "noopener");
+      });
+    }
+  }
+
+  async function loadMachinesHistory() {
+    const sel = document.getElementById("selMachineHistory");
+    if (!sel) return;
+    try {
+      const data = await TalosApp.apiFetch("/api/machines");
+      const list = data.machines || [];
+      if (!list.length) {
+        sel.innerHTML = `<option value="">Nessuna sessione registrata</option>`;
+        return;
+      }
+      sel.innerHTML = list
+        .map(
+          (m) =>
+            `<option value="${TalosApp.escapeHtml(m.machine_id)}" ${m.is_current ? "selected" : ""}>${TalosApp.escapeHtml(m.machine_id)}${m.is_current ? " (PC attuale)" : ""}</option>`
+        )
+        .join("");
+      await loadMachineAlerts(sel.value);
+    } catch (err) {
+      TalosApp.showToast(`Errore caricamento macchine: ${err.message}`, "err");
+    }
+  }
+
+  async function loadMachineAlerts(machineId) {
+    const box = document.getElementById("machineHistoryAlerts");
+    if (!box || !machineId) return;
+    try {
+      const data = await TalosApp.apiFetch(`/api/machines/${encodeURIComponent(machineId)}/alerts?limit=25`);
+      const alerts = data.alerts || [];
+      if (!alerts.length) {
+        box.innerHTML = `<div class="empty-box">Nessun alert salvato per ${TalosApp.escapeHtml(machineId)}.</div>`;
+        return;
+      }
+      box.innerHTML = alerts
+        .map(
+          (a) => `
+        <div class="feed-card risk-${TalosApp.escapeHtml(a.risk_level)}">
+          <div class="feed-top">
+            <div class="feed-title-group">
+              <span class="badge ${riskBadgeClass(a.risk_level)}">${TalosApp.escapeHtml(a.risk_level)}</span>
+              <strong>${TalosApp.escapeHtml(a.process_name || "-")}</strong>
+              <code>${TalosApp.escapeHtml(a.trigger_rule || "")}</code>
+            </div>
+            <span class="hint-inline">${TalosApp.escapeHtml(a.created_at || "")}</span>
+          </div>
+          <div class="feed-summary">${TalosApp.escapeHtml(a.summary_it || "")}</div>
+        </div>`
+        )
+        .join("");
+    } catch (err) {
+      box.innerHTML = `<div class="empty-box">Errore: ${TalosApp.escapeHtml(err.message)}</div>`;
+    }
   }
 
   async function initDesktopPreferences() {
@@ -678,5 +744,6 @@ window.TalosDashboard = (function () {
     loadWhitelist,
     loadDfirStatus,
     loadAlertsFromApi,
+    loadMachinesHistory,
   };
 })();
