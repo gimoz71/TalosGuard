@@ -397,6 +397,10 @@ window.TalosDashboard = (function () {
         body: { scenario },
       });
       const r = res.result || {};
+      if (r.error) {
+        TalosApp.showToast(r.error, "warn");
+        return;
+      }
       TalosApp.showToast(
         `Alert simulato generato: [${r.risk_level || "HIGH"}] ${r.process_name || scenario}`,
         "warn"

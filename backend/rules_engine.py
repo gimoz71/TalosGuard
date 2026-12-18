@@ -316,8 +316,8 @@ class RulesEngine:
         dest_port = int(event.get("destination_port") or 0)
         proc_guid = str(event.get("process_guid") or f"pid:{event.get('process_id', 0)}")
 
-        # 1. Dynamic granular whitelist check (hot-reloaded)
-        if self.whitelist.is_whitelisted(image, cmdline):
+        # 1. Dynamic granular whitelist check (hot-reloaded) - never block explicit test simulations
+        if not bool(event.get("is_simulated")) and self.whitelist.is_whitelisted(image, cmdline):
             return RuleMatch(matched=False)
 
         with self._lock:
