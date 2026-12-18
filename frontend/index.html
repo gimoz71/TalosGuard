@@ -11,10 +11,15 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <div class="brand-box">
-        <div class="brand-shield" id="brandShield">TG</div>
+        <div class="brand-shield" id="brandShield" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
         <div>
           <div class="brand-title">TalosGuard</div>
-          <div class="brand-sub">Sentinella AI Locale</div>
+          <div class="brand-sub">Sentinella AI Locale · v0.9.0-beta</div>
         </div>
       </div>
 
@@ -84,7 +89,7 @@
               <strong class="metric-value" id="valCpu">0.0%</strong>
             </div>
             <div class="metric-sub" id="subCpu">Soglia pausa AI: 85%</div>
-            <canvas class="sparkline" id="chartCpu" width="260" height="54"></canvas>
+            <canvas class="sparkline" id="chartCpu" width="260" height="70"></canvas>
           </div>
 
           <div class="metric-card">
@@ -93,7 +98,7 @@
               <strong class="metric-value" id="valRam">0.0%</strong>
             </div>
             <div class="metric-sub" id="subRam">0.0 / 0.0 GB</div>
-            <canvas class="sparkline" id="chartRam" width="260" height="54"></canvas>
+            <canvas class="sparkline" id="chartRam" width="260" height="70"></canvas>
           </div>
 
           <div class="metric-card">
@@ -102,7 +107,11 @@
               <strong class="metric-value" id="valVram">N/D</strong>
             </div>
             <div class="metric-sub" id="subVram">Rilevamento GPU...</div>
-            <canvas class="sparkline" id="chartVram" width="260" height="54"></canvas>
+            <canvas class="sparkline" id="chartVram" width="260" height="70"></canvas>
+            <div style="display:flex;gap:10px;font-size:10px;color:#94a3b8;margin-top:4px;">
+              <span><span style="color:#10b981;">■</span> VRAM Totale</span>
+              <span><span style="color:#f59e0b;">■</span> VRAM Ollama</span>
+            </div>
           </div>
 
           <div class="metric-card">
@@ -111,7 +120,11 @@
               <strong class="metric-value" id="valEpm">0 /min</strong>
             </div>
             <div class="metric-sub" id="subQueue">Coda differita: 0 in attesa</div>
-            <canvas class="sparkline" id="chartEpm" width="260" height="54"></canvas>
+            <canvas class="sparkline" id="chartEpm" width="260" height="70"></canvas>
+            <div style="display:flex;gap:10px;font-size:10px;color:#94a3b8;margin-top:4px;">
+              <span><span style="color:#a855f7;">■</span> Eventi/min</span>
+              <span><span style="color:#f59e0b;">■</span> Analisi AI/min</span>
+            </div>
           </div>
         </section>
 

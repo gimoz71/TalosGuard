@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from backend.ollama_client import OllamaClient
@@ -76,6 +77,22 @@ class AIAnalyst:
 
     def __init__(self, ollama_client: OllamaClient | None = None) -> None:
         self.ollama = ollama_client or OllamaClient()
+        self._safe_cache: dict[tuple[str, str, str, str], tuple[float, dict[str, Any]]] = {}
+        self._safe_cache_ttl: float = 900.0
+
+    @staticmethod
+    def _safe_cache_key(event: dict[str, Any], trigger_rule: str) -> tuple[str, str, str, str]:
+        image = str(event.get("image") or "").strip().lower()
+        event_id = str(event.get("event_id") or "")
+        target = str(
+            event.get("target_object")
+            or event.get("target_filename")
+            or event.get("object_name")
+            or event.get("destination_hostname")
+            or event.get("destination_ip")
+            or ""
+        ).strip().lower()
+        return (image, event_id, trigger_rule, target)
 
     def _load_whitelist_context(self, max_entries: int = 30) -> list[str]:
         try:
@@ -84,7 +101,13 @@ class AIAnalyst:
         except Exception:
             return []
 
-    def _build_prompt(self, event: dict[str, Any], trigger_rule: str, details: str) -> str:
+    def _build_prompt(
+        self,
+        event: dict[str, Any],
+        trigger_rule: str,
+        details: str,
+        correlated_events: list[dict[str, Any]] | None = None,
+    ) -> str:
         enriched = enrich_event_context(dict(event))
         compact_event = {
             "channel": enriched.get("channel"),
@@ -96,6 +119,21 @@ class AIAnalyst:
             "signature_status": enriched.get("signature_status"),
             "signature_signer": enriched.get("signature_signer"),
             "integrity_level": enriched.get("integrity_level"),
+            "sha256": enriched.get("sha256"),
+            "suspicious_cmdline_flags": [
+                flag
+                for flag in (
+                    "-enc",
+                    "-encodedcommand",
+                    "-w hidden",
+                    "frombase64string",
+                    "invoke-expression",
+                    "iex ",
+                    "-executionpolicy bypass",
+                    "\\appdata\\local\\temp\\",
+                )
+                if flag in str(enriched.get("command_line") or "").lower()
+            ] or None,
             "process_id": enriched.get("process_id"),
             "process_guid": enriched.get("process_guid"),
             "command_line": enriched.get("command_line"),
@@ -119,11 +157,18 @@ class AIAnalyst:
 
         wl_entries = self._load_whitelist_context(max_entries=30)
         wl_block = "\n".join(f"- {e}" for e in wl_entries) if wl_entries else "- (nessuna voce)"
+        corr_section = ""
+        if correlated_events:
+            corr_section = (
+                "\n\nCRONOLOGIA RECENTE DELLO STESSO PROCESSO (ultimi eventi correlati):\n"
+                + json.dumps(correlated_events, indent=2, ensure_ascii=False)
+            )
         return (
             "CONTESTO AMBIENTE E WHITELIST UTENTE:\n"
             f"{wl_block}\n\n"
             "Evento telemetrico da analizzare:\n"
             + json.dumps(filtered, indent=2, ensure_ascii=False)
+            + corr_section
         )
 
     def _fallback_verdict(
@@ -154,14 +199,49 @@ class AIAnalyst:
         trigger_rule: str,
         severity_hint: str = "MEDIUM",
         details: str = "",
+        correlated_events: list[dict[str, Any]] | None = None,
+        keep_alive: str = "0",
     ) -> dict[str, Any]:
         """Run local AI analysis and return normalized structured verdict."""
-        prompt = self._build_prompt(event, trigger_rule, details)
+        enriched = enrich_event_context(dict(event))
+        is_sim = bool(enriched.get("is_simulated", False))
+        cache_key = self._safe_cache_key(enriched, trigger_rule)
+        if not is_sim:
+            cached = self._safe_cache.get(cache_key)
+            if cached is not None:
+                ts, cached_verdict = cached
+                if time.monotonic() - ts < self._safe_cache_ttl:
+                    out = dict(cached_verdict)
+                    out["ai_cached"] = True
+                    return out
+                self._safe_cache.pop(cache_key, None)
+
+        prompt = self._build_prompt(enriched, trigger_rule, details, correlated_events=correlated_events)
         res = self.ollama.generate(
             prompt=prompt,
             system=SYSTEM_PROMPT_IT,
             format_json=True,
-            keep_alive="0",
+            format_schema={
+                "type": "object",
+                "properties": {
+                    "risk_level": {"type": "string", "enum": ["SAFE", "LOW", "MEDIUM", "HIGH"]},
+                    "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "category": {"type": "string"},
+                    "summary_it": {"type": "string"},
+                    "technical_reason": {"type": "string"},
+                    "recommended_action": {"type": "string"},
+                },
+                "required": [
+                    "risk_level",
+                    "confidence",
+                    "category",
+                    "summary_it",
+                    "technical_reason",
+                    "recommended_action",
+                ],
+                "additionalProperties": False,
+            },
+            keep_alive=keep_alive,
             timeout=90.0,
         )
 
@@ -199,7 +279,7 @@ class AIAnalyst:
             "", str(parsed.get("recommended_action") or "Verifica il processo e valuta Whitelist o terminazione.")
         ).strip()
 
-        return {
+        verdict = {
             "risk_level": risk,
             "confidence": confidence,
             "category": str(parsed.get("category") or trigger_rule).strip(),
@@ -209,3 +289,11 @@ class AIAnalyst:
             "ai_model": str(res.get("model") or ""),
             "ai_fallback": False,
         }
+        if (
+            not is_sim
+            and risk == "SAFE"
+            and confidence >= 85
+            and enriched.get("signature_status") == "Signed"
+        ):
+            self._safe_cache[cache_key] = (time.monotonic(), dict(verdict))
+        return verdict

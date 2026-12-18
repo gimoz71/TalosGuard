@@ -6,7 +6,9 @@ window.TalosDashboard = (function () {
     cpu: Array(MAX_POINTS).fill(0),
     ram: Array(MAX_POINTS).fill(0),
     vram: Array(MAX_POINTS).fill(0),
+    ollamaVram: Array(MAX_POINTS).fill(0),
     epm: Array(MAX_POINTS).fill(0),
+    ollamaAnalisi: Array(MAX_POINTS).fill(0),
   };
 
   let activeRiskFilter = "";
@@ -20,7 +22,7 @@ window.TalosDashboard = (function () {
     if (arr.length > MAX_POINTS) arr.shift();
   }
 
-  function drawSparkline(canvasId, data, strokeColor, fillColor, maxVal = 100) {
+  function drawSparkline(canvasId, data, strokeColor, fillColor, maxVal = 100, overlayData = null, overlayColor = "#f59e0b") {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -60,6 +62,21 @@ window.TalosDashboard = (function () {
 
     ctx.strokeStyle = strokeColor;
     ctx.lineWidth = 1.9;
+    ctx.stroke();
+
+    if (overlayData && overlayData.length > 1) {
+      ctx.beginPath();
+      overlayData.forEach((v, idx) => {
+        const clamped = Math.min(ceil, Math.max(0, v));
+        const x = idx * stepX;
+        const y = h - 4 - (clamped / ceil) * (h - 10);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = overlayColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.stroke();
 
     ctx.lineTo(w, h);
@@ -123,10 +140,27 @@ window.TalosDashboard = (function () {
       }
       if (vramState) {
         const runningCount = (ol.running_models || []).length;
-        vramState.textContent =
-          runningCount === 0
-            ? 'VRAM/RAM Scaricata (keep_alive="0")'
-            : `Inferenza in corso (${runningCount} modello attivo)`;
+        const act = snapshot.ollama_activity || {};
+        const perMin = act.inferences_per_min || 0;
+        if ((act.active_inferences || 0) > 0) {
+          vramState.textContent = `In inferenza ora (${act.active_inferences} attiva) · ${perMin} analisi/min`;
+        } else if (runningCount > 0) {
+          vramState.textContent = `Modello in VRAM (${runningCount} attivo) · ${perMin} analisi/min`;
+        } else {
+          vramState.textContent = `Inattivo · VRAM Ollama: 0 MB · ${perMin} analisi/min`;
+        }
+      }
+    }
+    if (!snapshot.ollama && snapshot.ollama_activity) {
+      const vramState = document.getElementById("ollamaVramState");
+      if (vramState) {
+        const act = snapshot.ollama_activity;
+        const perMin = act.inferences_per_min || 0;
+        if ((act.active_inferences || 0) > 0) {
+          vramState.textContent = `In inferenza ora (${act.active_inferences} attiva) · ${perMin} analisi/min`;
+        } else {
+          vramState.textContent = `Inattivo · VRAM Ollama: 0 MB · ${perMin} analisi/min`;
+        }
       }
     }
 
@@ -155,12 +189,20 @@ window.TalosDashboard = (function () {
     const ram = Number(m.ram_percent || 0);
     const hasVram = m.vram_percent !== null && m.vram_percent !== undefined;
     const vram = hasVram ? Number(m.vram_percent) : 0;
+    const ollamaVramMb = Number((snapshot.ollama_activity || {}).ollama_vram_mb || 0);
+    const ollamaVramPct =
+      hasVram && Number(m.vram_total_mb || 0) > 0
+        ? Math.min(100, (ollamaVramMb / Number(m.vram_total_mb)) * 100)
+        : 0;
     const epm = Number(snapshot.events_per_minute || 0);
+    const ollamaAnalisi = Number((snapshot.ollama_activity || {}).inferences_per_min || 0);
 
     pushPoint(series.cpu, cpu);
     pushPoint(series.ram, ram);
     pushPoint(series.vram, vram);
+    pushPoint(series.ollamaVram, ollamaVramPct);
     pushPoint(series.epm, epm);
+    pushPoint(series.ollamaAnalisi, ollamaAnalisi);
 
     const elCpu = document.getElementById("valCpu");
     const subCpu = document.getElementById("subCpu");
@@ -188,9 +230,9 @@ window.TalosDashboard = (function () {
 
     drawSparkline("chartCpu", series.cpu, "#06b6d4", "rgba(6,182,212,0.16)", 100);
     drawSparkline("chartRam", series.ram, "#3b82f6", "rgba(59,130,246,0.16)", 100);
-    drawSparkline("chartVram", series.vram, "#10b981", "rgba(16,185,129,0.16)", 100);
-    const maxEpm = Math.max(20, ...series.epm);
-    drawSparkline("chartEpm", series.epm, "#a855f7", "rgba(168,85,247,0.16)", maxEpm);
+    drawSparkline("chartVram", series.vram, "#10b981", "rgba(16,185,129,0.16)", 100, series.ollamaVram, "#f59e0b");
+    const maxEpm = Math.max(20, ...series.epm, ...series.ollamaAnalisi);
+    drawSparkline("chartEpm", series.epm, "#a855f7", "rgba(168,85,247,0.16)", maxEpm, series.ollamaAnalisi, "#f59e0b");
 
     syncGovernorUI(gov);
     updateOllamaAndChannels(snapshot);
@@ -219,6 +261,13 @@ window.TalosDashboard = (function () {
     if (risk === "MEDIUM") return "badge-warn";
     if (risk === "LOW") return "badge-cyan";
     return "badge-neutral";
+  }
+
+  function formatLocalTime(isoStr) {
+    if (!isoStr) return "";
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return String(isoStr);
+    return d.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "medium" });
   }
 
   function renderAlertsFeed(alerts) {
@@ -256,7 +305,7 @@ window.TalosDashboard = (function () {
             </div>
             <div class="feed-title-group">
               <span class="hint-inline">Confidenza ${Number(a.confidence || 0)}% (${esc(a.ai_model || "heuristic")})</span>
-              <span class="hint-inline">${esc(a.created_at || "")}</span>
+              <span class="hint-inline">${esc(formatLocalTime(a.created_at))}</span>
             </div>
           </div>
 
@@ -685,7 +734,7 @@ window.TalosDashboard = (function () {
               <strong>${TalosApp.escapeHtml(a.process_name || "-")}</strong>
               <code>${TalosApp.escapeHtml(a.trigger_rule || "")}</code>
             </div>
-            <span class="hint-inline">${TalosApp.escapeHtml(a.created_at || "")}</span>
+            <span class="hint-inline">${TalosApp.escapeHtml(formatLocalTime(a.created_at))}</span>
           </div>
           <div class="feed-summary">${TalosApp.escapeHtml(a.summary_it || "")}</div>
         </div>`

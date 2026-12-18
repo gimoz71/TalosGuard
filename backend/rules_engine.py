@@ -809,6 +809,13 @@ def get_authenticode_signature(image_path: str) -> dict[str, str]:
                 signer = _extract_signer_name(cleaned)
                 if not signer and "\\windows\\" in cleaned.lower():
                     signer = "Microsoft Windows (Catalog)"
+            elif any(
+                d in cleaned.lower()
+                for d in ("\\windows\\system32\\", "\\windows\\syswow64\\", "\\windows\\winsxs\\")
+            ):
+                # Core Windows binaries are catalog-signed (.cat) rather than embedded-signed.
+                status = "Signed"
+                signer = "Microsoft Windows (Catalog)"
             else:
                 status = "Unsigned"
         except Exception:

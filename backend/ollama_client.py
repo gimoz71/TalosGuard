@@ -9,6 +9,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -39,6 +40,28 @@ class OllamaClient:
     def __init__(self, host: str | None = None) -> None:
         cfg = load_config()
         self.host = (host or cfg["ollama"].get("host") or "http://127.0.0.1:11434").rstrip("/")
+        self._active_inferences: int = 0
+        self._inference_timestamps: deque[float] = deque(maxlen=500)
+        self._last_inference_ms: float = 0.0
+
+    def get_activity_snapshot(self) -> dict[str, Any]:
+        """Return lightweight real-time Ollama inference activity and VRAM usage."""
+        now = time.monotonic()
+        recent = sum(1 for ts in self._inference_timestamps if now - ts <= 60.0)
+        ollama_vram_mb = 0.0
+        code, ps_body = self._http_json("GET", "/api/ps", timeout=0.8)
+        if code == 200 and isinstance(ps_body, dict):
+            for m in ps_body.get("models") or []:
+                try:
+                    ollama_vram_mb += float(m.get("size_vram") or 0) / (1024.0 * 1024.0)
+                except (TypeError, ValueError):
+                    pass
+        return {
+            "active_inferences": self._active_inferences,
+            "inferences_per_min": recent,
+            "last_inference_ms": self._last_inference_ms,
+            "ollama_vram_mb": round(ollama_vram_mb, 1),
+        }
 
     # ------------------------------------------------------------------
     # Discovery & Status
@@ -466,6 +489,7 @@ class OllamaClient:
         system: str = "",
         model: str | None = None,
         format_json: bool = True,
+        format_schema: dict[str, Any] | None = None,
         keep_alive: str | None = None,
         timeout: float = 120.0,
     ) -> dict[str, Any]:
@@ -490,18 +514,27 @@ class OllamaClient:
             "keep_alive": ka,
             "options": options,
         }
-        if format_json:
+        if format_schema is not None:
+            payload["format"] = format_schema
+        elif format_json:
             payload["format"] = "json"
         if "qwen3" in target_model.lower() and not cfg.get("think", False):
             payload["think"] = False
 
-        status_code, body = self._http_json("POST", "/api/generate", payload=payload, timeout=timeout)
+        self._active_inferences += 1
+        try:
+            status_code, body = self._http_json("POST", "/api/generate", payload=payload, timeout=timeout)
+        finally:
+            self._active_inferences = max(0, self._active_inferences - 1)
         if status_code == 200 and isinstance(body, dict) and "error" not in body:
+            eval_ms = round(float(body.get("eval_duration", 0)) / 1e6, 1)
+            self._inference_timestamps.append(time.monotonic())
+            self._last_inference_ms = eval_ms
             return {
                 "ok": True,
                 "model": target_model,
                 "response": str(body.get("response", "")),
-                "eval_duration_ms": round(float(body.get("eval_duration", 0)) / 1e6, 1),
+                "eval_duration_ms": eval_ms,
             }
 
         err = body.get("error", str(body)) if isinstance(body, dict) else str(body)

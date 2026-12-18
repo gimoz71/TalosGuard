@@ -81,6 +81,10 @@ def parse_event_xml_node(event_elem: ET.Element, channel: str) -> dict[str, Any]
         "parent_command_line": fields.get("ParentCommandLine") or "",
         "user": fields.get("User") or fields.get("SubjectUserName") or "",
         "integrity_level": fields.get("IntegrityLevel") or "",
+        "sha256": next(
+            (part.split("=", 1)[1].strip() for part in str(fields.get("Hashes") or "").split(",") if part.strip().upper().startswith("SHA256=")),
+            "",
+        ),
         "current_directory": fields.get("CurrentDirectory") or "",
         "target_filename": fields.get("TargetFilename") or "",
         "target_object": fields.get("TargetObject") or "",

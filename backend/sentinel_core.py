@@ -64,6 +64,7 @@ class SentinelEngine:
         self._last_governor_snapshot: dict[str, Any] = self.governor.evaluate()
         self._last_poll_at: str | None = None
         self._running: bool = False
+        self._recent_events: deque[dict[str, Any]] = deque(maxlen=250)
 
     def add_listener(self, cb: Callable[[dict[str, Any]], None]) -> None:
         with self._listeners_lock:
@@ -126,6 +127,61 @@ class SentinelEngine:
             self._event_timestamps.popleft()
         return len(self._event_timestamps)
 
+    def _record_recent_event(self, event: dict[str, Any]) -> None:
+        """Store a compact event summary in the sliding correlation window."""
+        compact = {
+            "monotonic_ts": time.monotonic(),
+            "utc_time": event.get("utc_time"),
+            "event_id": event.get("event_id"),
+            "process_id": event.get("process_id"),
+            "process_guid": event.get("process_guid"),
+            "image": event.get("image"),
+            "parent_image": event.get("parent_image"),
+            "command_line": event.get("command_line"),
+            "object_name": event.get("object_name"),
+            "target_filename": event.get("target_filename"),
+            "target_object": event.get("target_object"),
+            "destination_ip": event.get("destination_ip"),
+            "destination_port": event.get("destination_port"),
+            "destination_hostname": event.get("destination_hostname"),
+            "query_name": event.get("query_name"),
+        }
+        self._recent_events.append({k: v for k, v in compact.items() if v not in (None, "", 0)})
+
+    def _get_correlated_events(
+        self,
+        event: dict[str, Any],
+        window_seconds: float = 120.0,
+        max_items: int = 5,
+    ) -> list[dict[str, Any]]:
+        """Return up to max_items recent events sharing GUID, PID, or Image within window_seconds."""
+        now = time.monotonic()
+        guid = str(event.get("process_guid") or "").strip().lower()
+        pid = event.get("process_id")
+        image = str(event.get("image") or "").strip().lower()
+
+        matches: list[dict[str, Any]] = []
+        for item in reversed(self._recent_events):
+            ts = float(item.get("monotonic_ts") or 0.0)
+            if now - ts > window_seconds:
+                break
+            item_guid = str(item.get("process_guid") or "").strip().lower()
+            item_pid = item.get("process_id")
+            item_image = str(item.get("image") or "").strip().lower()
+
+            same_guid = bool(guid and item_guid and guid == item_guid)
+            same_pid = bool(pid and item_pid and str(pid) == str(item_pid))
+            same_image = bool(image and item_image and image == item_image)
+
+            if same_guid or same_pid or same_image:
+                cleaned = {k: v for k, v in item.items() if k != "monotonic_ts"}
+                matches.append(cleaned)
+                if len(matches) >= max_items:
+                    break
+
+        matches.reverse()
+        return matches
+
     def process_single_event(
         self,
         event: dict[str, Any],
@@ -136,6 +192,7 @@ class SentinelEngine:
         self._event_timestamps.append(time.monotonic())
         match = self.rules.evaluate(event)
         if not match.matched:
+            self._record_recent_event(event)
             return None
 
         gov = self.governor.evaluate()
@@ -146,15 +203,19 @@ class SentinelEngine:
                 severity_hint=match.severity_hint,
                 is_simulated=is_simulated,
             )
+            self._record_recent_event(event)
             return {"queued": True, "queue_id": queue_id, "trigger_rule": match.trigger_rule}
 
         enrich_event_context(event)
+        correlated = self._get_correlated_events(event)
         verdict = self.analyst.analyze(
             event=event,
             trigger_rule=match.trigger_rule,
             severity_hint=match.severity_hint,
             details=match.details,
+            correlated_events=correlated,
         )
+        self._record_recent_event(event)
         alert = self.db.insert_alert(
             event=event,
             trigger_rule=match.trigger_rule,
@@ -169,7 +230,7 @@ class SentinelEngine:
         """Analyze queued suspicious events once the system returns to idle."""
         processed = 0
         batch = self.db.fetch_pending_batch(limit=max_items)
-        for item in batch:
+        for idx, item in enumerate(batch):
             gov = self.governor.evaluate()
             if gov["paused"]:
                 break
@@ -182,11 +243,15 @@ class SentinelEngine:
 
                 ev_payload = item["event"]
                 enrich_event_context(ev_payload)
+                correlated = self._get_correlated_events(ev_payload)
+                ka = "30s" if idx < len(batch) - 1 else "0"
                 verdict = self.analyst.analyze(
                     event=ev_payload,
                     trigger_rule=recheck.trigger_rule or item["trigger_rule"],
                     severity_hint=recheck.severity_hint or item["severity_hint"],
                     details=recheck.details or f"Evento analizzato dalla coda differita (regola {item['trigger_rule']})",
+                    correlated_events=correlated,
+                    keep_alive=ka,
                 )
                 alert = self.db.insert_alert(
                     event=ev_payload,
@@ -280,6 +345,7 @@ class SentinelEngine:
             "governor": gov,
             "channels": self.collector.channel_status,
             "cursors": self.db.get_all_cursors(),
+            "ollama_activity": self.ollama.get_activity_snapshot(),
         }
         if include_ollama:
             payload["ollama"] = self.ollama.check_status()
