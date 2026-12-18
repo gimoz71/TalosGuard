@@ -99,7 +99,7 @@
         </button>
       </nav>
 
-      <button class="nav-btn sidebar-prefs-btn" id="btnOpenPrefsModal" type="button" title="Preferenze">
+      <button class="nav-btn sidebar-prefs-btn" id="btnOpenPrefsModal" data-tab="prefs" type="button" title="Preferenze">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -535,48 +535,38 @@
           </div>
         </div>
       </section>
-    </div>
-  </div>
-
-  <!-- Program Preferences Modal -->
-  <div class="modal-backdrop" id="preferencesModal" hidden role="dialog" aria-modal="true" aria-labelledby="prefsModalTitle">
-    <div class="modal-dialog">
-      <div class="modal-head">
-        <div>
-          <h2 id="prefsModalTitle">Preferenze di TalosGuard</h2>
-          <p>Configura il comportamento della finestra desktop e dell'area di notifica.</p>
-        </div>
-        <button class="modal-close" id="btnClosePrefsModal" type="button" aria-label="Chiudi">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="modal-section-head">
-          <strong>Finestra &amp; Area di Notifica (System Tray)</strong>
-          <span class="badge badge-cyan">Salvataggio Istantaneo</span>
-        </div>
-
-        <div class="prefs-grid">
-          <label class="pref-toggle">
-            <input type="checkbox" id="chkMinimizeToTray" checked />
+      <!-- ============================================================
+           TAB 5: PREFERENZE
+           ============================================================ -->
+      <section class="tab-view" id="tab-prefs">
+        <div class="panel-card">
+          <div class="panel-head">
             <div>
-              <strong>Quando ridotto a icona (<code>_</code>), nascondi nella tray invece che nella barra</strong>
-              <div class="hint-inline">La finestra scompare dalla barra delle applicazioni e resta accessibile dall'icona scudo in area di notifica.</div>
+              <h2>Preferenze di TalosGuard</h2>
+              <p>Configura il comportamento della finestra desktop e dell'area di notifica (System Tray).</p>
             </div>
-          </label>
+            <span class="badge badge-cyan">Salvataggio Istantaneo</span>
+          </div>
 
-          <label class="pref-toggle">
-            <input type="checkbox" id="chkCloseToTray" checked />
-            <div>
-              <strong>Alla chiusura (<code>X</code>), riduci nell'area di notifica invece di uscire</strong>
-              <div class="hint-inline">Se deselezionato, cliccare <code>X</code> chiude completamente TalosGuard (incluso il monitoraggio in background).</div>
-            </div>
-          </label>
+          <div class="prefs-grid">
+            <label class="pref-toggle">
+              <input type="checkbox" id="chkMinimizeToTray" checked />
+              <div>
+                <strong>Quando ridotto a icona (<code>_</code>), nascondi nella tray invece che nella barra</strong>
+                <div class="hint-inline">La finestra scompare dalla barra delle applicazioni e resta accessibile dall'icona scudo in area di notifica.</div>
+              </div>
+            </label>
+
+            <label class="pref-toggle">
+              <input type="checkbox" id="chkCloseToTray" checked />
+              <div>
+                <strong>Alla chiusura (<code>X</code>), riduci nell'area di notifica invece di uscire</strong>
+                <div class="hint-inline">Se deselezionato, cliccare <code>X</code> chiude completamente TalosGuard (incluso il monitoraggio in background).</div>
+              </div>
+            </label>
+          </div>
         </div>
-      </div>
-
-      <div class="modal-foot">
-        <button class="btn btn-primary btn-sm" id="btnClosePrefsModalFooter" type="button">Chiudi</button>
-      </div>
+      </section>
     </div>
   </div>
 

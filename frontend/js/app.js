@@ -230,30 +230,6 @@ window.TalosApp = (function () {
     const btnTopRep = document.getElementById("btnTopOpenReport");
     if (btnTopRep) btnTopRep.addEventListener("click", openStaticReport);
 
-    // Preferences modal
-    const prefsModal = document.getElementById("preferencesModal");
-    const btnOpenPrefs = document.getElementById("btnOpenPrefsModal");
-    const btnClosePrefs = document.getElementById("btnClosePrefsModal");
-    const btnClosePrefsFoot = document.getElementById("btnClosePrefsModalFooter");
-    const closePrefsModal = () => {
-      if (prefsModal) prefsModal.hidden = true;
-    };
-    if (btnOpenPrefs && prefsModal) {
-      btnOpenPrefs.addEventListener("click", () => {
-        prefsModal.hidden = false;
-      });
-    }
-    if (btnClosePrefs) btnClosePrefs.addEventListener("click", closePrefsModal);
-    if (btnClosePrefsFoot) btnClosePrefsFoot.addEventListener("click", closePrefsModal);
-    if (prefsModal) {
-      prefsModal.addEventListener("click", (evt) => {
-        if (evt.target === prefsModal) closePrefsModal();
-      });
-      document.addEventListener("keydown", (evt) => {
-        if (evt.key === "Escape" && !prefsModal.hidden) closePrefsModal();
-      });
-    }
-
     // Load initial config to check if first-run Wizard should open automatically
     try {
       state.config = await apiFetch("/api/config");
