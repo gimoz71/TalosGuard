@@ -170,13 +170,15 @@ window.TalosDashboard = (function () {
 
     if (sysBadge && ch["Microsoft-Windows-Sysmon/Operational"]) {
       const s = ch["Microsoft-Windows-Sysmon/Operational"];
-      sysBadge.className = `badge ${s.ok ? "badge-ok" : "badge-warn"}`;
-      sysBadge.textContent = s.ok ? "Sysmon: Attivo" : "Sysmon: Non attivo / UAC";
+      const sysOk = Boolean(s.accessible ?? s.ok);
+      sysBadge.className = `badge ${sysOk ? "badge-ok" : "badge-warn"}`;
+      sysBadge.textContent = sysOk ? "Sysmon: Attivo" : "Sysmon: Non attivo / UAC";
     }
     if (secBadge && ch["Security"]) {
       const sec = ch["Security"];
-      secBadge.className = `badge ${sec.ok ? "badge-ok" : "badge-neutral"}`;
-      secBadge.textContent = sec.ok ? "Security 4663: Attivo" : "Security 4663: Richiede Privilegi";
+      const secOk = Boolean(sec.accessible ?? sec.ok);
+      secBadge.className = `badge ${secOk ? "badge-ok" : "badge-neutral"}`;
+      secBadge.textContent = secOk ? "Security 4663: Attivo" : "Security 4663: Richiede Privilegi";
     }
   }
 
@@ -240,6 +242,8 @@ window.TalosDashboard = (function () {
     // Risk counters
     const counts = snapshot.alert_counts || {};
     setText("cntHigh", counts.HIGH ?? 0);
+    const brandShield = document.getElementById("brandShield");
+    if (brandShield) brandShield.classList.toggle("is-alert", Number(counts.HIGH || 0) > 0);
     setText("cntMedium", counts.MEDIUM ?? 0);
     setText("cntLow", counts.LOW ?? 0);
     setText("cntInfo", counts.INFO ?? 0);

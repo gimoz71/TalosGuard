@@ -10,46 +10,108 @@
   <div class="app-shell">
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
+      <button class="sidebar-toggle" id="btnToggleSidebar" type="button" title="Comprimi menu" aria-label="Comprimi menu">&lsaquo;</button>
       <div class="brand-box">
-        <div class="brand-shield" id="brandShield" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12l2 2 4-4"></path>
+        <div class="brand-shield" id="brandShield" role="button" tabindex="0" title="Espandi menu">
+          <svg width="38" height="38" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="tgRim" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+                <stop class="tg-s-rim0" offset="0%" stop-color="#6ee7b7"/>
+                <stop class="tg-s-rim1" offset="50%" stop-color="#10b981"/>
+                <stop class="tg-s-rim2" offset="100%" stop-color="#047857"/>
+              </linearGradient>
+              <linearGradient id="tgTL" x1="12" y1="12" x2="32" y2="33" gradientUnits="userSpaceOnUse">
+                <stop class="tg-s-tl0" offset="0%" stop-color="#a7f3d0"/>
+                <stop class="tg-s-tl1" offset="100%" stop-color="#34d399"/>
+              </linearGradient>
+              <linearGradient id="tgTR" x1="32" y1="12" x2="52" y2="33" gradientUnits="userSpaceOnUse">
+                <stop class="tg-s-tr0" offset="0%" stop-color="#34d399"/>
+                <stop class="tg-s-tr1" offset="100%" stop-color="#059669"/>
+              </linearGradient>
+              <linearGradient id="tgBL" x1="14" y1="33" x2="32" y2="55" gradientUnits="userSpaceOnUse">
+                <stop class="tg-s-bl0" offset="0%" stop-color="#10b981"/>
+                <stop class="tg-s-bl1" offset="100%" stop-color="#047857"/>
+              </linearGradient>
+              <linearGradient id="tgBR" x1="32" y1="33" x2="50" y2="55" gradientUnits="userSpaceOnUse">
+                <stop class="tg-s-br0" offset="0%" stop-color="#059669"/>
+                <stop class="tg-s-br1" offset="100%" stop-color="#065f46"/>
+              </linearGradient>
+              <clipPath id="tgInnerClip">
+                <path d="M32 10C26.5 14.5 19.5 17 13.5 17.8V31.2C13.5 42.6 21.3 50.8 32 55.2C42.7 50.8 50.5 42.6 50.5 31.2V17.8C44.5 17 37.5 14.5 32 10Z"/>
+              </clipPath>
+            </defs>
+            <!-- Outer rim -->
+            <path class="tg-rim-path" d="M32 4C25.5 9.6 17.2 12.6 10 13.5V31.5C10 45.2 19.4 55 32 60C44.6 55 54 45.2 54 31.5V13.5C46.8 12.6 38.5 9.6 32 4Z" fill="url(#tgRim)" stroke="#064e3b" stroke-width="1.2"/>
+            <!-- 4-quadrant glossy interior -->
+            <g clip-path="url(#tgInnerClip)">
+              <rect x="10" y="8" width="22" height="25" fill="url(#tgTL)"/>
+              <rect x="32" y="8" width="22" height="25" fill="url(#tgTR)"/>
+              <rect x="10" y="33" width="22" height="25" fill="url(#tgBL)"/>
+              <rect x="32" y="33" width="22" height="25" fill="url(#tgBR)"/>
+              <path d="M13 18.5C20 17.5 26.5 15 32 11C37.5 15 44 17.5 51 18.5" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" fill="none"/>
+            </g>
+            <!-- Inner bevel -->
+            <path d="M32 10C26.5 14.5 19.5 17 13.5 17.8V31.2C13.5 42.6 21.3 50.8 32 55.2C42.7 50.8 50.5 42.6 50.5 31.2V17.8C44.5 17 37.5 14.5 32 10Z" stroke="rgba(255,255,255,0.35)" stroke-width="1" fill="none"/>
+            <!-- Centered white checkmark -->
+            <path class="tg-check-shadow" d="M22.5 33.2L29.2 39.8L42.2 26.2" stroke="#064e3b" stroke-opacity="0.45" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,1.2)"/>
+            <path d="M22.5 33.2L29.2 39.8L42.2 26.2" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <div>
+        <div class="brand-meta">
           <div class="brand-title">TalosGuard</div>
-          <div class="brand-sub">Sentinella AI Locale · v0.9.0-beta</div>
+          <div class="brand-sub">v0.9.0-beta</div>
         </div>
       </div>
 
       <nav class="nav-menu" aria-label="Navigazione principale">
-        <button class="nav-btn active" data-tab="dashboard">
-          <span class="nav-dot"></span>
-          <span>Cruscotto Live</span>
+        <button class="nav-btn active" data-tab="dashboard" title="Cruscotto Live">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span class="nav-label">Cruscotto Live</span>
           <span class="nav-badge" id="navAlertBadge" hidden>0</span>
         </button>
-        <button class="nav-btn" data-tab="wizard">
-          <span class="nav-dot"></span>
-          <span>Wizard &amp; Diagnostica</span>
+        <button class="nav-btn" data-tab="wizard" title="Wizard &amp; Diagnostica">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+          </svg>
+          <span class="nav-label">Wizard &amp; Diagnostica</span>
         </button>
-        <button class="nav-btn" data-tab="whitelist">
-          <span class="nav-dot"></span>
-          <span>Whitelist Dinamica</span>
+        <button class="nav-btn" data-tab="whitelist" title="Whitelist Dinamica">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span class="nav-label">Whitelist Dinamica</span>
           <span class="nav-count" id="navWhitelistCount">0</span>
         </button>
-        <button class="nav-btn" data-tab="dfir">
-          <span class="nav-dot"></span>
-          <span>DFIR &amp; Report HTML</span>
+        <button class="nav-btn" data-tab="dfir" title="DFIR &amp; Report HTML">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span class="nav-label">DFIR &amp; Report HTML</span>
         </button>
       </nav>
 
+      <button class="nav-btn sidebar-prefs-btn" id="btnOpenPrefsModal" type="button" title="Preferenze">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span class="nav-label">Preferenze</span>
+      </button>
+
       <div class="sidebar-footer">
-        <div class="ws-indicator">
+        <div class="ws-indicator" title="Stato telemetria live (2s)">
           <span class="ws-led" id="wsLed"></span>
-          <span id="wsStatusText">Connessione telemetria...</span>
+          <span class="ws-text" id="wsStatusText">Connessione telemetria...</span>
         </div>
-        <div class="zero-idle-note">Architettura Zero-Idle &bull; <code>keep_alive: "0"</code></div>
       </div>
     </aside>
 
@@ -67,9 +129,6 @@
         <div class="topbar-right">
           <button class="btn btn-ghost btn-sm" id="btnTopOpenReport" title="Apri alerts_report.html in una nuova scheda">
             Report Storico HTML
-          </button>
-          <button class="btn btn-accent btn-sm" id="btnTopSimInfostealer" title="Inietta un evento di test sicuro EventID 4663">
-            Simula Evento Test
           </button>
         </div>
       </header>
@@ -219,35 +278,6 @@
           </div>
         </section>
 
-        <!-- Desktop Tray Preferences -->
-        <section class="panel-card">
-          <div class="panel-head">
-            <div>
-              <h2>Preferenze Finestra &amp; Area di Notifica (System Tray)</h2>
-              <p>Scegli il comportamento dei pulsanti Riduci a icona (<code>_</code>) e Chiudi (<code>X</code>) della finestra desktop.</p>
-            </div>
-            <span class="badge badge-cyan">Salvataggio Istantaneo</span>
-          </div>
-
-          <div class="prefs-grid">
-            <label class="pref-toggle">
-              <input type="checkbox" id="chkMinimizeToTray" checked />
-              <div>
-                <strong>Quando ridotto a icona (<code>_</code>), nascondi nella tray invece che nella barra</strong>
-                <div class="hint-inline">La finestra scompare dalla barra delle applicazioni e resta accessibile dall'icona scudo in area di notifica.</div>
-              </div>
-            </label>
-
-            <label class="pref-toggle">
-              <input type="checkbox" id="chkCloseToTray" checked />
-              <div>
-                <strong>Alla chiusura (<code>X</code>), riduci nell'area di notifica invece di uscire</strong>
-                <div class="hint-inline">Se deselezionato, cliccare <code>X</code> chiude completamente TalosGuard (incluso il monitoraggio in background).</div>
-              </div>
-            </label>
-          </div>
-        </section>
-
         <!-- Live Alert Feed -->
         <section class="panel-card">
           <div class="panel-head">
@@ -265,7 +295,7 @@
           </div>
 
           <div class="alerts-feed" id="alertsFeedContainer">
-            <div class="empty-box">Nessun alert rilevato. Usa "Simula Evento Test" per collaudare la pipeline.</div>
+            <div class="empty-box">Nessun alert rilevato. Usa i pulsanti di simulazione nel pannello sopra per collaudare la pipeline.</div>
           </div>
         </section>
       </main>
@@ -505,6 +535,48 @@
           </div>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- Program Preferences Modal -->
+  <div class="modal-backdrop" id="preferencesModal" hidden role="dialog" aria-modal="true" aria-labelledby="prefsModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <h2 id="prefsModalTitle">Preferenze di TalosGuard</h2>
+          <p>Configura il comportamento della finestra desktop e dell'area di notifica.</p>
+        </div>
+        <button class="modal-close" id="btnClosePrefsModal" type="button" aria-label="Chiudi">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-section-head">
+          <strong>Finestra &amp; Area di Notifica (System Tray)</strong>
+          <span class="badge badge-cyan">Salvataggio Istantaneo</span>
+        </div>
+
+        <div class="prefs-grid">
+          <label class="pref-toggle">
+            <input type="checkbox" id="chkMinimizeToTray" checked />
+            <div>
+              <strong>Quando ridotto a icona (<code>_</code>), nascondi nella tray invece che nella barra</strong>
+              <div class="hint-inline">La finestra scompare dalla barra delle applicazioni e resta accessibile dall'icona scudo in area di notifica.</div>
+            </div>
+          </label>
+
+          <label class="pref-toggle">
+            <input type="checkbox" id="chkCloseToTray" checked />
+            <div>
+              <strong>Alla chiusura (<code>X</code>), riduci nell'area di notifica invece di uscire</strong>
+              <div class="hint-inline">Se deselezionato, cliccare <code>X</code> chiude completamente TalosGuard (incluso il monitoraggio in background).</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-primary btn-sm" id="btnClosePrefsModalFooter" type="button">Chiudi</button>
+      </div>
     </div>
   </div>
 

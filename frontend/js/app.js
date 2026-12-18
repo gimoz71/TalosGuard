@@ -197,17 +197,60 @@ window.TalosApp = (function () {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
+    // Sidebar collapse toggle (persisted in localStorage)
+    const appShell = document.querySelector(".app-shell");
+    const btnToggleSidebar = document.getElementById("btnToggleSidebar");
+    const brandShield = document.getElementById("brandShield");
+    if (appShell && btnToggleSidebar) {
+      if (localStorage.getItem("talosguard_sidebar_collapsed") === "1") {
+        appShell.classList.add("sidebar-collapsed");
+      }
+      btnToggleSidebar.addEventListener("click", () => {
+        appShell.classList.add("sidebar-collapsed");
+        localStorage.setItem("talosguard_sidebar_collapsed", "1");
+      });
+      if (brandShield) {
+        const expandSidebar = () => {
+          if (appShell.classList.contains("sidebar-collapsed")) {
+            appShell.classList.remove("sidebar-collapsed");
+            localStorage.setItem("talosguard_sidebar_collapsed", "0");
+          }
+        };
+        brandShield.addEventListener("click", expandSidebar);
+        brandShield.addEventListener("keydown", (evt) => {
+          if (evt.key === "Enter" || evt.key === " ") {
+            evt.preventDefault();
+            expandSidebar();
+          }
+        });
+      }
+    }
+
     // Topbar quick actions
     const btnTopRep = document.getElementById("btnTopOpenReport");
     if (btnTopRep) btnTopRep.addEventListener("click", openStaticReport);
 
-    const btnTopSim = document.getElementById("btnTopSimInfostealer");
-    if (btnTopSim) {
-      btnTopSim.addEventListener("click", () => {
-        if (window.TalosDashboard) {
-          switchTab("dashboard");
-          window.TalosDashboard.triggerSimulation("infostealer");
-        }
+    // Preferences modal
+    const prefsModal = document.getElementById("preferencesModal");
+    const btnOpenPrefs = document.getElementById("btnOpenPrefsModal");
+    const btnClosePrefs = document.getElementById("btnClosePrefsModal");
+    const btnClosePrefsFoot = document.getElementById("btnClosePrefsModalFooter");
+    const closePrefsModal = () => {
+      if (prefsModal) prefsModal.hidden = true;
+    };
+    if (btnOpenPrefs && prefsModal) {
+      btnOpenPrefs.addEventListener("click", () => {
+        prefsModal.hidden = false;
+      });
+    }
+    if (btnClosePrefs) btnClosePrefs.addEventListener("click", closePrefsModal);
+    if (btnClosePrefsFoot) btnClosePrefsFoot.addEventListener("click", closePrefsModal);
+    if (prefsModal) {
+      prefsModal.addEventListener("click", (evt) => {
+        if (evt.target === prefsModal) closePrefsModal();
+      });
+      document.addEventListener("keydown", (evt) => {
+        if (evt.key === "Escape" && !prefsModal.hidden) closePrefsModal();
       });
     }
 
