@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from backend.autostart import is_autostart_enabled, set_autostart_enabled
 from backend.config import load_config, update_config
 from backend.dfir_launcher import configure_dfir, get_dfir_status, launch_velociraptor_gui
 from backend.hardware_profiler import collect_hardware_profile
@@ -93,6 +94,10 @@ class KillProcessRequest(BaseModel):
 
 class SimulateRequest(BaseModel):
     scenario: str = "infostealer"
+
+
+class AutoStartRequest(BaseModel):
+    enabled: bool
 
 
 class DfirConfigRequest(BaseModel):
@@ -295,6 +300,16 @@ def api_kill_process(req: KillProcessRequest) -> dict[str, Any]:
 def api_simulate(req: SimulateRequest) -> dict[str, Any]:
     result = engine.simulate_event(scenario=req.scenario)
     return {"ok": True, "result": result}
+
+
+@app.get("/api/autostart")
+def api_get_autostart() -> dict[str, Any]:
+    return {"ok": True, "enabled": is_autostart_enabled()}
+
+
+@app.post("/api/autostart")
+def api_set_autostart(req: AutoStartRequest) -> dict[str, Any]:
+    return set_autostart_enabled(req.enabled)
 
 
 @app.get("/api/dfir/status")

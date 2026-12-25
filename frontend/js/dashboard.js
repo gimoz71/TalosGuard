@@ -278,9 +278,10 @@ window.TalosDashboard = (function () {
     const container = document.getElementById("alertsFeedContainer");
     if (!container) return;
 
+    const activeAlerts = alerts.filter((a) => !a.whitelisted);
     const filtered = activeRiskFilter
-      ? alerts.filter((a) => String(a.risk_level || "").toUpperCase() === activeRiskFilter)
-      : alerts;
+      ? activeAlerts.filter((a) => String(a.risk_level || "").toUpperCase() === activeRiskFilter)
+      : activeAlerts;
 
     if (!filtered.length) {
       container.innerHTML = `<div class="empty-box">Nessun alert ${activeRiskFilter ? `di livello ${TalosApp.escapeHtml(activeRiskFilter)}` : "registrato"}.</div>`;
@@ -316,6 +317,7 @@ window.TalosDashboard = (function () {
           <div class="feed-summary">${esc(a.summary_it || "Nessuna sintesi disponibile.")}</div>
 
           <div class="feed-meta-grid">
+            ${a.technical_reason ? `<span class="mk">Motivo AI:</span><div style="color:#cbd5e1;">${esc(a.technical_reason)}</div>` : ""}
             <span class="mk">Regola / Canale:</span>
             <div><code>${esc(a.trigger_rule)}</code> &bull; <span class="hint-inline">${esc(a.channel)} (EventID ${Number(a.event_id || 0)})</span></div>
             <span class="mk">Eseguibile:</span>
@@ -745,6 +747,7 @@ window.TalosDashboard = (function () {
             <span class="hint-inline">${TalosApp.escapeHtml(formatLocalTime(a.created_at))}</span>
           </div>
           <div class="feed-summary">${TalosApp.escapeHtml(a.summary_it || "")}</div>
+          ${a.technical_reason ? `<div class="hint-inline" style="margin-bottom:8px;color:#cbd5e1;"><strong>Motivo AI:</strong> ${TalosApp.escapeHtml(a.technical_reason)}</div>` : ""}
         </div>`
         )
         .join("");
@@ -787,6 +790,41 @@ window.TalosDashboard = (function () {
 
     chkMin.addEventListener("change", saveDesktopPrefs);
     chkClose.addEventListener("change", saveDesktopPrefs);
+
+    const chkAutoStart = document.getElementById("chkAutoStartWindows");
+    if (chkAutoStart) {
+      try {
+        const autoRes = await TalosApp.apiFetch("/api/autostart");
+        chkAutoStart.checked = Boolean(autoRes && autoRes.enabled);
+      } catch (err) {
+        chkAutoStart.checked = false;
+      }
+
+      chkAutoStart.addEventListener("change", async () => {
+        const desired = Boolean(chkAutoStart.checked);
+        try {
+          const res = await TalosApp.apiFetch("/api/autostart", {
+            method: "POST",
+            body: { enabled: desired },
+          });
+          if (!res.ok) {
+            chkAutoStart.checked = Boolean(res.enabled);
+            TalosApp.showToast(res.error || "Impossibile aggiornare avvio automatico.", "err");
+            return;
+          }
+          chkAutoStart.checked = Boolean(res.enabled);
+          TalosApp.showToast(
+            res.enabled
+              ? "Avvio automatico con Windows attivato."
+              : "Avvio automatico con Windows disattivato.",
+            "ok"
+          );
+        } catch (err) {
+          chkAutoStart.checked = !desired;
+          TalosApp.showToast(`Errore avvio automatico: ${err.message}`, "err");
+        }
+      });
+    }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
